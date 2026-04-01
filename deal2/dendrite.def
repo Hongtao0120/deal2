@@ -1,0 +1,52 @@
+Bootstrap: docker
+From: nvidia/cuda:11.8.0-devel-ubuntu22.04
+
+%labels
+    Author Hongtao
+    Description Dendrite phase-field simulation with deal.II + CUDA
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update && apt-get install -y \
+        build-essential \
+        cmake \
+        gfortran \
+        wget \
+        git \
+        libboost-all-dev \
+        liblapack-dev \
+        libblas-dev \
+        libsuitesparse-dev \
+        zlib1g-dev \
+        && rm -rf /var/lib/apt/lists/*
+
+    # Build deal.II 9.5 (minimal config, no MPI needed for this project)
+    cd /opt
+    wget -q https://github.com/dealii/dealii/releases/download/v9.5.2/dealii-9.5.2.tar.gz
+    tar xzf dealii-9.5.2.tar.gz && rm dealii-9.5.2.tar.gz
+    mkdir dealii-build && cd dealii-build
+
+    cmake ../dealii-9.5.2 \
+        -DCMAKE_INSTALL_PREFIX=/opt/dealii \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DDEAL_II_WITH_MPI=OFF \
+        -DDEAL_II_WITH_LAPACK=ON \
+        -DDEAL_II_WITH_BOOST=ON \
+        -DDEAL_II_WITH_UMFPACK=ON \
+        -DDEAL_II_WITH_ZLIB=ON \
+        -DDEAL_II_COMPONENT_EXAMPLES=OFF \
+        -DDEAL_II_COMPONENT_DOCUMENTATION=OFF
+
+    make -j$(nproc)
+    make install
+
+    cd /opt && rm -rf dealii-9.5.2 dealii-build
+
+%environment
+    export DEAL_II_DIR=/opt/dealii
+    export PATH=/opt/dealii/bin:$PATH
+    export LD_LIBRARY_PATH=/opt/dealii/lib:$LD_LIBRARY_PATH
+
+%runscript
+    exec "$@"
